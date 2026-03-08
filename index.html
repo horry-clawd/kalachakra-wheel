@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Kalachakra — Wheel of Time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #d4a843;
+      --gold-light: #f0c96a;
+      --blue-void: #0a0c1a;
+      --indigo-deep: #0d1030;
+      --ring-outer: rgba(60, 80, 180, 0.7);
+      --ring-mid: rgba(200, 60, 60, 0.7);
+      --ring-inner: rgba(220, 170, 40, 0.8);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: var(--blue-void);
+      color: #e0d6c8;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .cinzel { font-family: 'Cinzel', serif; }
+
+    /* Mandala canvas wrapper */
+    #mandala-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    #mandala-canvas {
+      display: block;
+      max-width: 420px;
+      max-height: 420px;
+    }
+
+    /* Breath guide text */
+    #breath-guide {
+      font-family: 'Cinzel', serif;
+      letter-spacing: 0.15em;
+      transition: opacity 0.6s ease;
+    }
+
+    /* Timeline scrubber */
+    #timeline-track {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #4a4080 #0d1030;
+      padding: 0 20px 20px;
+      gap: 0;
+    }
+    #timeline-track::-webkit-scrollbar { height: 4px; }
+    #timeline-track::-webkit-scrollbar-track { background: #0d1030; }
+    #timeline-track::-webkit-scrollbar-thumb { background: #4a4080; border-radius: 2px; }
+
+    .timeline-event {
+      flex: 0 0 auto;
+      width: 180px;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      padding: 0 10px;
+    }
+    .timeline-event:hover { transform: translateY(-3px); }
+    .timeline-event.active .event-dot { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+    .timeline-event.active .event-year { color: var(--gold); }
+    .timeline-event.active .event-card { border-color: var(--gold-light); }
+
+    .event-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #4a4080;
+      border: 2px solid #6a60b0;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+      transition: all 0.3s;
+    }
+
+    .timeline-line {
+      position: absolute;
+      top: 6px;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: linear-gradient(to right, #2a2060, #4a4080, #2a2060);
+    }
+
+    .event-card {
+      background: rgba(20, 18, 50, 0.8);
+      border: 1px solid rgba(100, 80, 160, 0.4);
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 14px;
+      font-size: 0.78rem;
+      transition: border-color 0.3s;
+    }
+
+    .event-year {
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      color: #9080c0;
+      text-align: center;
+      margin-bottom: 4px;
+      transition: color 0.3s;
+    }
+
+    /* Wheel tabs */
+    .wheel-tab {
+      cursor: pointer;
+      padding: 8px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(100, 80, 160, 0.3);
+      transition: all 0.2s;
+      font-size: 0.85rem;
+    }
+    .wheel-tab.active {
+      background: rgba(80, 60, 160, 0.4);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    /* Correspondence cards */
+    .corr-card {
+      background: rgba(13, 16, 48, 0.9);
+      border: 1px solid rgba(100, 80, 160, 0.4);
+      border-radius: 10px;
+      padding: 16px;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .corr-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .timeline-event, .corr-card { transition: none; }
+    }
+
+    /* Breath button */
+    #breath-btn {
+      background: linear-gradient(135deg, rgba(60, 50, 140, 0.8), rgba(100, 70, 160, 0.8));
+      border: 1.5px solid var(--gold);
+      color: var(--gold-light);
+      border-radius: 999px;
+      padding: 12px 32px;
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 0 20px rgba(212, 168, 67, 0.2);
+    }
+    #breath-btn:hover {
+      background: linear-gradient(135deg, rgba(80, 60, 180, 0.9), rgba(130, 90, 200, 0.9));
+      box-shadow: 0 0 30px rgba(212, 168, 67, 0.4);
+    }
+
+    /* Tibetan HUM seed syllable */
+    .hum-glyph {
+      font-size: 3.5rem;
+      color: var(--gold);
+      text-shadow: 0 0 20px rgba(212, 168, 67, 0.6);
+      line-height: 1;
+    }
+
+    .gold { color: var(--gold); }
+    .gold-light { color: var(--gold-light); }
+    .muted { color: rgba(200, 190, 210, 0.6); }
+
+    .section-divider {
+      border: none;
+      border-top: 1px solid rgba(80, 60, 160, 0.3);
+      margin: 0;
+    }
+
+    /* Scroll snap for mobile */
+    @media (max-width: 640px) {
+      #mandala-canvas { max-width: 320px; max-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Skip nav for accessibility -->
+<a href="#mandala-section" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-indigo-900 focus:text-gold focus:px-4 focus:py-2 focus:rounded">Skip to main content</a>
+
+<!-- ══════════════════ HERO ══════════════════ -->
+<section class="min-h-screen flex flex-col items-center justify-center text-center px-6 py-16" style="background: radial-gradient(ellipse at center, #1a1050 0%, #0a0c1a 70%);">
+  <div class="mb-4 text-5xl tracking-widest hum-glyph" aria-label="Tibetan seed syllable HUM">ཧཱུྃ</div>
+  <h1 class="cinzel text-4xl md:text-5xl font-bold mb-3" style="color: var(--gold-light); text-shadow: 0 0 40px rgba(212,168,67,0.4);">
+    Kalachakra
+  </h1>
+  <div class="cinzel text-lg md:text-xl mb-2" style="color: rgba(200,180,255,0.8); letter-spacing: 0.3em;">
+    ཀཱ་ལ་ཆཀྲ
+  </div>
+  <div class="cinzel text-base md:text-lg mb-8" style="color: rgba(180,160,240,0.6); letter-spacing: 0.2em;">
+    Wheel of Time
+  </div>
+  <p class="max-w-xl text-base md:text-lg leading-relaxed mb-6" style="color: rgba(200, 190, 210, 0.85);">
+    A tantra composed in mythical Shambhala, mapping cosmos to body to breath —
+    revealing that the <em>universe breathes in cycles that mirror your own.</em>
+  </p>
+  <p class="max-w-md text-sm leading-relaxed mb-10" style="color: rgba(180,165,200,0.6);">
+    The great secret: <span class="gold-light">21,600 breaths</span> in a day equals
+    <span class="gold-light">21,600 days</span> in the 60-year Kalachakra cycle.
+    You carry the cosmos in each breath.
+  </p>
+  <a href="#mandala-section" class="wheel-tab active text-sm" style="text-decoration:none;">Begin →</a>
+</section>
+
+<hr class="section-divider">
+
+<!-- ══════════════════ MANDALA + BREATH SYNC ══════════════════ -->
+<section id="mandala-section" class="py-14 px-4" style="background: #0d1030;">
+  <div class="max-w-2xl mx-auto text-center">
+    <h2 class="cinzel text-2xl md:text-3xl mb-2 gold-light">The Living Mandala</h2>
+    <p class="text-sm muted mb-8 max-w-md mx-auto">
+      Three concentric wheels — outer cosmos (blue), inner body (red), secret mind (gold) —
+      rotating in eternal interdependence.
+    </p>
+
+    <div id="mandala-wrap" class="mx-auto mb-6">
+      <canvas id="mandala-canvas" width="420" height="420" role="img" aria-label="Animated Kalachakra mandala with three rotating rings representing cosmos, body, and mind"></canvas>
+    </div>
+
+    <!-- Breath guide -->
+    <div id="breath-guide" class="mb-6 min-h-[2.5rem] flex flex-col items-center justify-center gap-1">
+      <div id="breath-phase" class="cinzel text-lg tracking-widest" style="color: var(--gold-light);">——</div>
+      <div id="breath-sub" class="text-xs muted tracking-widest"></div>
+    </div>
+
+    <!-- Breath progress arc -->
+    <div class="flex justify-center mb-6">
+      <div id="breath-progress-wrap" class="relative" style="width:60px;height:60px;display:none;">
+        <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(80,60,160,0.3)" stroke-width="4"/>
+          <circle id="progress-arc" cx="30" cy="30" r="26" fill="none"
+            stroke="var(--gold)" stroke-width="4"
+            stroke-dasharray="163.4" stroke-dashoffset="163.4"
+            stroke-linecap="round"
+            transform="rotate(-90 30 30)"/>
+        </svg>
+        <div id="breath-count" class="absolute inset-0 flex items-center justify-center cinzel text-xs gold"></div>
+      </div>
+    </div>
+
+    <button id="breath-btn" onclick="toggleBreath()" aria-pressed="false">
+      ◯ &nbsp; Begin Breath Practice
+    </button>
+    <p class="text-xs muted mt-3">4-4-4-4 box breathing · Tibetan bowl tones</p>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ══════════════════ THREE WHEELS ══════════════════ -->
+<section class="py-14 px-4" style="background: #0a0c1a;">
+  <div class="max-w-2xl mx-auto">
+    <h2 class="cinzel text-2xl md:text-3xl mb-2 text-center gold-light">The Three Wheels</h2>
+    <p class="text-sm muted text-center mb-8 max-w-md mx-auto">
+      Kalachakra teaches that the same patterns echo across three scales of existence.
+    </p>
+
+    <!-- Tabs -->
+    <div class="flex gap-3 justify-center mb-8 flex-wrap">
+      <button class="wheel-tab active" onclick="showWheel(0, this)" aria-selected="true">Outer — Cosmos</button>
+      <button class="wheel-tab" onclick="showWheel(1, this)" aria-selected="false">Inner — Body</button>
+      <button class="wheel-tab" onclick="showWheel(2, this)" aria-selected="false">Secret — Mind</button>
+    </div>
+
+    <!-- Wheel content panels -->
+    <div id="wheel-panels">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ══════════════════ TIMELINE ══════════════════ -->
+<section class="py-14" style="background: #0d1030;">
+  <div class="max-w-full">
+    <div class="px-6 mb-8 text-center">
+      <h2 class="cinzel text-2xl md:text-3xl mb-2 gold-light">Transmission Timeline</h2>
+      <p class="text-sm muted max-w-md mx-auto">
+        The Kalachakra Tantra's journey from Shambhala to Nalanda to Tibet to the world.
+      </p>
+    </div>
+
+    <div style="position:relative; overflow:hidden;">
+      <div class="timeline-line"></div>
+      <div id="timeline-track">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Detail panel -->
+    <div id="timeline-detail" class="px-6 mt-6 max-w-2xl mx-auto">
+      <div class="corr-card" id="timeline-detail-card" style="display:none; border-color: rgba(212,168,67,0.4);">
+        <div id="td-era" class="cinzel text-xs gold-light mb-1"></div>
+        <div id="td-event" class="font-medium mb-2" style="color:#e0d6c8;"></div>
+        <div id="td-detail" class="text-sm muted leading-relaxed"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ══════════════════ CORRESPONDENCES ══════════════════ -->
+<section class="py-14 px-4" style="background: #0a0c1a;">
+  <div class="max-w-2xl mx-auto">
+    <h2 class="cinzel text-2xl md:text-3xl mb-2 text-center gold-light">Cosmic Correspondences</h2>
+    <p class="text-sm muted text-center mb-8 max-w-md mx-auto">
+      The tantra maps one pattern across all scales — the same number appears in cosmos,
+      body, and mind simultaneously.
+    </p>
+    <div id="corr-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ══════════════════ FIVE BUDDHA FAMILIES ══════════════════ -->
+<section class="py-14 px-4" style="background: #0d1030;">
+  <div class="max-w-2xl mx-auto">
+    <h2 class="cinzel text-2xl md:text-3xl mb-2 text-center gold-light">Five Buddha Families</h2>
+    <p class="text-sm muted text-center mb-8 max-w-md mx-auto">
+      The five Dhyani Buddhas at the heart of the Kalachakra mandala —
+      each a wisdom-face of the empty, luminous mind.
+    </p>
+    <div id="buddhas-grid" class="grid grid-cols-1 gap-4">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ FOOTER ══════════════════ -->
+<footer class="py-10 px-6 text-center" style="background: #080a18;">
+  <div class="hum-glyph text-2xl mb-3">ཧཱུྃ</div>
+  <p class="text-xs muted max-w-sm mx-auto leading-relaxed">
+    The Kalachakra Tantra was said to have been taught by Shakyamuni Buddha in the last year of his life.
+    Its first human transmission to Shambhala king Suchandra occurred at the great stupa of Dhānyakaṭaka.
+  </p>
+  <p class="text-xs mt-4" style="color: rgba(150,130,180,0.4);">
+    Built by Missy 🦫 · Nightly Build · March 2026
+  </p>
+</footer>
+
+<!-- ══════════════════ DATA ══════════════════ -->
+<script>
+// ── DATA ────────────────────────────────────────────────────
+const TIMELINE = [
+  {
+    year: -528,
+    era: "c. 528 BCE",
+    event: "Buddha teaches at Dhānyakaṭaka",
+    detail: "According to tradition, Shakyamuni Buddha manifested the Kalachakra mandala at the great stupa of Dhānyakaṭaka (modern Andhra Pradesh) and transmitted the tantra to the 96 kings of Shambhala, led by Suchandra."
+  },
+  {
+    year: 966,
+    era: "966 CE",
+    event: "Kalachakra arrives at Nalanda",
+    detail: "The monk Cīlupa (Kalachakrapāda the Elder) travels to Shambhala and brings the full Kalachakra Tantra back to the great monastery of Nalanda, India. He transmits it to Nāropā, who becomes one of the root lineage masters."
+  },
+  {
+    year: 1026,
+    era: "1026–1027 CE",
+    event: "Transmission reaches Tibet",
+    detail: "The Kashmiri paṇḍita Somnātha and the Tibetan translator Dro Sherab Drak translate the Kalachakra Tantra into Tibetan. The cycle enters Tibet through two main lineages: the Dro and Ra traditions."
+  },
+  {
+    year: 1080,
+    era: "c. 1080 CE",
+    event: "Kälacakrapāda the Younger",
+    detail: "The great master Nāropā's student Kälacakrapāda the Younger (Bhadrapāda) systematizes the tradition in India. His student Atiśa carries elements to Tibet, cementing the tantra in Tibetan practice."
+  },
+  {
+    year: 1360,
+    era: "c. 1360 CE",
+    event: "Buton Rinchen Drup",
+    detail: "The brilliant scholar Buton Rinchen Drup (1290–1364) writes the most comprehensive commentary on the Kalachakra Tantra and creates the definitive edition of the Tibetan Buddhist Canon (Kangyur/Tengyur). He integrates both Dro and Ra transmission lineages."
+  },
+  {
+    year: 1447,
+    era: "1447 CE",
+    event: "First Kalachakra Empowerment by Dalai Lama",
+    detail: "The first Dalai Lama, Gendun Drup, gives one of the earliest recorded large-scale Kalachakra empowerments, establishing the tradition of mass public initiations that continues today."
+  },
+  {
+    year: 1954,
+    era: "1954 CE",
+    event: "H.H. 14th Dalai Lama — First Empowerment",
+    detail: "The 14th Dalai Lama gives his first Kalachakra empowerment in Norbulingka Palace, Lhasa, Tibet. This begins his personal role as the primary holder and transmitter of the Kalachakra in the modern era."
+  },
+  {
+    year: 1981,
+    era: "1981 CE",
+    event: "First Western Empowerment",
+    detail: "The 14th Dalai Lama gives the first Kalachakra empowerment outside Asia at Madison, Wisconsin, USA. This opens the tantra to Western practitioners for the first time in history — a radical democratization of an esoteric tradition."
+  },
+  {
+    year: 2024,
+    era: "2024 CE",
+    event: "The Kalachakra Today",
+    detail: "The 14th Dalai Lama has given over 30 Kalachakra empowerments worldwide, with crowds of up to 200,000 attendees. Each is framed as an act of world peace — the tantra is said to create a protective field wherever it is performed."
+  }
+];
+
+const WHEELS = [
+  {
+    name: "Outer Wheel",
+    tibetan: "ཕྱི་རོལ་གྱི་འཁོར་ལོ",
+    transliteration: "phyi rol gyi 'khor lo",
+    domain: "Cosmos & Time",
+    color: "#3060d0",
+    colorLight: "#6090f0",
+    description: "The outer world — planets, seasons, elements, and the great cosmic cycles. Kalachakra tracks astronomical movements with extraordinary precision, including eclipses, planetary conjunctions, and the precession of the equinoxes.",
+    aspects: [
+      { label: "12 Months", value: "12 zodiac signs × 30 days, mirroring 12 months of 30 nights each" },
+      { label: "360 Days", value: "The solar year as 12 months of 30 days — the foundational cosmic cycle" },
+      { label: "60-Year Cycle", value: "The Tibetan calendar uses a 60-year cycle based on Kalachakra (Jupiter + Saturn conjunctions)" },
+      { label: "21,600 Days", value: "Days in the 60-year cycle — equals breaths per day in the body" },
+      { label: "Five Elements", value: "Space, Wind, Fire, Water, Earth — manifesting as five colors: blue, green, red, yellow, white" },
+      { label: "Shambhala", value: "The mythical kingdom where the tantra was first taught — many hold it as an inner state of awareness" }
+    ]
+  },
+  {
+    name: "Inner Wheel",
+    tibetan: "ནང་གི་འཁོར་ལོ",
+    transliteration: "nang gi 'khor lo",
+    domain: "Body & Breath",
+    color: "#c03040",
+    colorLight: "#e06070",
+    description: "The inner body — channels (nāḍī), winds (prāṇa), and drops (bindu). The body is a microcosm of the cosmos. The same patterns that govern the stars govern the subtle physiology of mind-body.",
+    aspects: [
+      { label: "72,000 Channels", value: "The subtle body has 72,000 nāḍī channels — 360 major × 200 each" },
+      { label: "21,600 Breaths/Day", value: "The key number: a human breathes approximately 21,600 times in 24 hours — matching 21,600 cosmic days" },
+      { label: "10 Winds (prāṇa)", value: "Five inner winds (prāṇa, apāna, samāna, udāna, vyāna) + five outer winds governing sense faculties" },
+      { label: "4 Cakras", value: "Kalachakra system: Crown (bliss), Throat (enjoyment), Heart (dharma), Navel (emanation)" },
+      { label: "Drops (bindu)", value: "The red drop from the mother (navel) and white drop from the father (crown) — key to tantric practice" },
+      { label: "Breath = Time", value: "Each breath is a mini-cycle of the cosmos. Breathing consciously is literally navigating time." }
+    ]
+  },
+  {
+    name: "Secret Wheel",
+    tibetan: "གསང་བའི་འཁོར་ལོ",
+    transliteration: "gsang ba'i 'khor lo",
+    domain: "Mind & Liberation",
+    color: "#c09020",
+    colorLight: "#e0c050",
+    description: "The secret mind — the non-dual awareness that is neither cosmos nor body but the ground of both. The practice of Kalachakra aims at the union of bliss and emptiness: the recognition that the wheel and the hub are always already one.",
+    aspects: [
+      { label: "Sahaja (सहज)", value: "Innate wisdom — the natural state present from the beginning, not created by practice" },
+      { label: "Bliss–Emptiness", value: "The ultimate goal: mahāmudrā — where bliss (the energy of experience) and emptiness (its nature) are inseparable" },
+      { label: "Dream Yoga", value: "Kalachakra emphasizes dream practice: training lucid recognition in sleep to prepare for the bardos" },
+      { label: "Kālacakra Deity", value: "The meditator dissolves into Kalachakra — deep blue, four faces, 24 arms — and then recognizes even that as mind" },
+      { label: "The Immovable", value: "Kālacakra = Wheel of Time. But the hub of the wheel does not move. Liberation = resting as the hub." },
+      { label: "Svādhiṣṭhāna", value: "The ultimate secret teaching: even the 'secret' is empty. There is no wheel without the one who is watching it turn." }
+    ]
+  }
+];
+
+const CORRESPONDENCES = [
+  {
+    number: "21,600",
+    cosmos: "Days in the 60-year Kalachakra cosmic cycle",
+    body: "Breaths in a single human day (15 breaths/min × 1440 min)",
+    meaning: "The universe breathes once per 60 years. You breathe once per 4 seconds. The rhythm is the same.",
+    color: "#3060d0"
+  },
+  {
+    number: "12",
+    cosmos: "Zodiac signs / months of the year",
+    body: "Months of the lunar calendar / joints in two hands",
+    meaning: "12 encodes the division of the year, the sky, and the human body's harmonic proportions.",
+    color: "#c03040"
+  },
+  {
+    number: "360",
+    cosmos: "Degrees in the celestial sphere",
+    body: "Days in the Kalachakra year (12 × 30) / bones in the body (approx.)",
+    meaning: "360 is the master divisor — of circles, cycles, and the subtle body's channel-network.",
+    color: "#c09020"
+  },
+  {
+    number: "5",
+    cosmos: "Five elements (space, wind, fire, water, earth) / five planets",
+    body: "Five prāṇas (vital winds) / five sense faculties",
+    meaning: "Five is the world's signature. Five fingers, five elements, five Buddhas. The hand maps the cosmos.",
+    color: "#3a9060"
+  },
+  {
+    number: "72,000",
+    cosmos: "Years in a Yuga cycle (÷ various factors)",
+    body: "Subtle body channels (nāḍī) in the vajra body",
+    meaning: "The fractal repeats: 72 × 1,000 = 72,000. The number of the subtle body echoes the astronomical.",
+    color: "#8030c0"
+  },
+  {
+    number: "1",
+    cosmos: "One cosmos / one Buddha nature pervading all / one Kalachakra deity",
+    body: "One breath / one moment of awareness",
+    meaning: "Every multiplicity in Kalachakra collapses back to one: the non-dual luminous mind that IS the Wheel.",
+    color: "#d4a843"
+  }
+];
+
+const BUDDHAS = [
+  {
+    name: "Vairocana",
+    sanskrit: "वैरोचन",
+    tibetan: "རྣམ་པར་སྣང་མཛད",
+    direction: "Center",
+    color: "#e8e8ff",
+    colorHex: "#4a4a80",
+    wisdom: "All-Pervading Space Wisdom",
+    element: "Space (Ākāśa)",
+    mantra: "OṂ VAIROCANA HŪṂ",
+    poison: "Delusion → Spaciousness"
+  },
+  {
+    name: "Akṣobhya",
+    sanskrit: "अक्षोभ्य",
+    tibetan: "མི་བསྐྱོད་པ",
+    direction: "East",
+    color: "#4080ff",
+    colorHex: "#203060",
+    wisdom: "Mirror-Like Wisdom",
+    element: "Water",
+    mantra: "OṂ AKṢOBHYA HŪṂ",
+    poison: "Hatred → Mirror-Like Clarity"
+  },
+  {
+    name: "Ratnasambhava",
+    sanskrit: "रत्नसम्भव",
+    tibetan: "རིན་ཆེན་འབྱུང་གནས",
+    direction: "South",
+    color: "#f0c040",
+    colorHex: "#604010",
+    wisdom: "Equalizing Wisdom",
+    element: "Earth",
+    mantra: "OṂ RATNASAMBHAVA TRAM",
+    poison: "Pride → Equanimity"
+  },
+  {
+    name: "Amitābha",
+    sanskrit: "अमिताभ",
+    tibetan: "སྣང་བ་མཐའ་ཡས",
+    direction: "West",
+    color: "#e04060",
+    colorHex: "#601020",
+    wisdom: "Discriminating Wisdom",
+    element: "Fire",
+    mantra: "OṂ AMITĀBHA HRĪḤ",
+    poison: "Desire → Discernment"
+  },
+  {
+    name: "Amoghasiddhi",
+    sanskrit: "अमोघसिद्धि",
+    tibetan: "དོན་ཡོད་གྲུབ་པ",
+    direction: "North",
+    color: "#40c080",
+    colorHex: "#104030",
+    wisdom: "All-Accomplishing Wisdom",
+    element: "Wind",
+    mantra: "OṂ AMOGHASIDDHI AḤ",
+    poison: "Envy → Fearless Action"
+  }
+];
+
+// ── MANDALA CANVAS ────────────────────────────────────────────
+const canvas = document.getElementById('mandala-canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const cx = W / 2, cy = H / 2;
+
+let angle = 0;
+let breathScale = 1.0;
+let breathPhase = 'idle'; // idle, inhale, hold1, exhale, hold2
+let breathStart = 0;
+let breathActive = false;
+let breathCycle = 0; // count of full cycles
+let audioCtx = null;
+let prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Petal helper
+function drawPetal(ctx, r, petals, angleOffset, color, opacity, scale) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  for (let i = 0; i < petals; i++) {
+    const a = (i / petals) * Math.PI * 2 + angleOffset;
+    const x = Math.cos(a) * r * scale;
+    const y = Math.sin(a) * r * scale;
+    const size = (r * 0.18) * scale;
+    ctx.beginPath();
+    ctx.ellipse(x, y, size * 0.55, size, a + Math.PI / 2, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Spoke helper
+function drawSpokes(ctx, r, count, angleOffset, color, width, scale) {
+  ctx.save();
+  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + angleOffset;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r * scale, Math.sin(a) * r * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawMandala(timestamp) {
+  if (!prefersReducedMotion) {
+    angle = timestamp * 0.0003;
+  }
+  
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const scale = breathScale;
+
+  // Outer glow
+  const grd = ctx.createRadialGradient(0, 0, 40 * scale, 0, 0, 195 * scale);
+  grd.addColorStop(0, 'rgba(60, 40, 140, 0.15)');
+  grd.addColorStop(0.6, 'rgba(40, 20, 100, 0.08)');
+  grd.addColorStop(1, 'rgba(20, 10, 60, 0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(0, 0, 200 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ── OUTER RING — Cosmos (blue) ──
+  ctx.save();
+  ctx.rotate(angle * 0.4);
+  // Ring arc
+  ctx.beginPath();
+  ctx.arc(0, 0, 175 * scale, 0, Math.PI * 2);
+  ctx.arc(0, 0, 148 * scale, 0, Math.PI * 2, true);
+  ctx.fillStyle = 'rgba(40, 70, 160, 0.25)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(80, 130, 240, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // Outer petals (12 — months)
+  drawPetal(ctx, 165 * scale, 12, 0, '#3060c0', 0.5, 1);
+  // Spokes
+  drawSpokes(ctx, 145 * scale, 12, Math.PI / 12, '#4080d0', 0.8, 1);
+  ctx.restore();
+
+  // ── MIDDLE RING — Body (red) ──
+  ctx.save();
+  ctx.rotate(-angle * 0.7);
+  ctx.beginPath();
+  ctx.arc(0, 0, 140 * scale, 0, Math.PI * 2);
+  ctx.arc(0, 0, 108 * scale, 0, Math.PI * 2, true);
+  ctx.fillStyle = 'rgba(160, 40, 60, 0.2)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(220, 80, 100, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // 8 lotuses
+  drawPetal(ctx, 128 * scale, 8, 0, '#c04060', 0.5, 1);
+  drawSpokes(ctx, 108 * scale, 8, Math.PI / 8, '#d06080', 0.8, 1);
+  ctx.restore();
+
+  // ── INNER RING — Mind (gold) ──
+  ctx.save();
+  ctx.rotate(angle * 1.1);
+  ctx.beginPath();
+  ctx.arc(0, 0, 100 * scale, 0, Math.PI * 2);
+  ctx.arc(0, 0, 70 * scale, 0, Math.PI * 2, true);
+  ctx.fillStyle = 'rgba(160, 120, 20, 0.2)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212, 168, 67, 0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // 5 Buddha families
+  const buddhaColors = ['#4a4aff', '#ffcc30', '#e04060', '#40c070', '#a060d0'];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const r2 = 85 * scale;
+    const bx = Math.cos(a) * r2, by = Math.sin(a) * r2;
+    ctx.beginPath();
+    ctx.arc(bx, by, 9 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = buddhaColors[i];
+    ctx.globalAlpha = 0.8;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  drawSpokes(ctx, 70 * scale, 5, 0, '#d4a843', 1, 1);
+  ctx.restore();
+
+  // ── CORE CIRCLE ──
+  ctx.save();
+  const coreGrd = ctx.createRadialGradient(0, 0, 0, 0, 0, 60 * scale);
+  coreGrd.addColorStop(0, 'rgba(40, 20, 100, 0.9)');
+  coreGrd.addColorStop(0.7, 'rgba(20, 10, 60, 0.95)');
+  coreGrd.addColorStop(1, 'rgba(10, 5, 30, 0.98)');
+  ctx.beginPath();
+  ctx.arc(0, 0, 62 * scale, 0, Math.PI * 2);
+  ctx.fillStyle = coreGrd;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212, 168, 67, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Seed syllable HUM — drawn as text
+  ctx.font = `${Math.round(36 * scale)}px serif`;
+  ctx.fillStyle = 'rgba(212, 168, 67, 0.95)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(212, 168, 67, 0.5)';
+  ctx.shadowBlur = 15;
+  ctx.fillText('ཧཱུྃ', 0, 2);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Outer ring border
+  ctx.beginPath();
+  ctx.arc(0, 0, 178 * scale, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(80, 100, 220, 0.5)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.restore();
+  requestAnimationFrame(drawMandala);
+}
+requestAnimationFrame(drawMandala);
+
+// ── BREATH SYNC ────────────────────────────────────────────
+const BREATH_PHASES = [
+  { phase: 'inhale', label: 'Breathe In', sub: 'the cosmos expands', duration: 4000, target: 1.08 },
+  { phase: 'hold1',  label: 'Hold',       sub: 'stillness at the peak', duration: 4000, target: 1.08 },
+  { phase: 'exhale', label: 'Breathe Out', sub: 'release into the void', duration: 4000, target: 0.88 },
+  { phase: 'hold2',  label: 'Hold',       sub: 'rest at the base', duration: 4000, target: 0.88 }
+];
+
+let phaseIndex = 0;
+let phaseTimer = null;
+let animFrame = null;
+let startScale = 1.0, endScale = 1.0;
+let phaseProgress = 0;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playBowlTone(freq, duration) {
+  try {
+    const ac = getAudioCtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0, ac.currentTime);
+    gain.gain.linearRampToValueAtTime(0.12, ac.currentTime + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+    osc.start(ac.currentTime);
+    osc.stop(ac.currentTime + duration);
+
+    // Overtone
+    const osc2 = ac.createOscillator();
+    const gain2 = ac.createGain();
+    osc2.connect(gain2);
+    gain2.connect(ac.destination);
+    osc2.frequency.value = freq * 2.756; // Tibetan bowl overtone ratio
+    osc2.type = 'sine';
+    gain2.gain.setValueAtTime(0, ac.currentTime);
+    gain2.gain.linearRampToValueAtTime(0.05, ac.currentTime + 0.1);
+    gain2.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration * 0.7);
+    osc2.start(ac.currentTime);
+    osc2.stop(ac.currentTime + duration);
+  } catch(e) {}
+}
+
+const PHASE_TONES = [432, 528, 396, 417]; // Hz for each phase
+
+function updateBreathUI(ph) {
+  document.getElementById('breath-phase').textContent = ph.label;
+  document.getElementById('breath-sub').textContent = ph.sub;
+}
+
+function advancePhase() {
+  if (!breathActive) return;
+  phaseIndex = (phaseIndex + 1) % BREATH_PHASES.length;
+  if (phaseIndex === 0) breathCycle++;
+
+  const ph = BREATH_PHASES[phaseIndex];
+  startScale = breathScale;
+  endScale = ph.target;
+  updateBreathUI(ph);
+  playBowlTone(PHASE_TONES[phaseIndex], 1.5);
+
+  let elapsed = 0;
+  const dur = ph.duration;
+  const start = performance.now();
+
+  function tick(now) {
+    if (!breathActive) return;
+    elapsed = now - start;
+    phaseProgress = Math.min(elapsed / dur, 1);
+    // Ease in-out cubic
+    const t = phaseProgress < 0.5 ? 4 * phaseProgress * phaseProgress * phaseProgress
+              : 1 - Math.pow(-2 * phaseProgress + 2, 3) / 2;
+    breathScale = startScale + (endScale - startScale) * t;
+
+    // Update progress arc
+    const arc = document.getElementById('progress-arc');
+    if (arc) {
+      const dashLen = 163.4;
+      arc.style.strokeDashoffset = dashLen - dashLen * phaseProgress;
+    }
+    document.getElementById('breath-count').textContent = breathCycle + 1;
+
+    if (phaseProgress < 1) {
+      animFrame = requestAnimationFrame(tick);
+    } else {
+      breathScale = endScale;
+      advancePhase();
+    }
+  }
+  animFrame = requestAnimationFrame(tick);
+}
+
+function toggleBreath() {
+  breathActive = !breathActive;
+  const btn = document.getElementById('breath-btn');
+  const wrap = document.getElementById('breath-progress-wrap');
+  btn.setAttribute('aria-pressed', breathActive);
+
+  if (breathActive) {
+    btn.textContent = '◼  End Practice';
+    wrap.style.display = 'block';
+    breathCycle = 0;
+    phaseIndex = -1;
+    breathScale = 1.0;
+    document.getElementById('breath-phase').textContent = 'Ready…';
+    document.getElementById('breath-sub').textContent = 'follow the mandala';
+    playBowlTone(432, 2);
+    setTimeout(advancePhase, 800);
+  } else {
+    btn.textContent = '◯  Begin Breath Practice';
+    wrap.style.display = 'none';
+    if (animFrame) cancelAnimationFrame(animFrame);
+    breathScale = 1.0;
+    document.getElementById('breath-phase').textContent = '——';
+    document.getElementById('breath-sub').textContent = '';
+  }
+}
+
+// ── WHEEL PANELS ──────────────────────────────────────────────
+let currentWheel = 0;
+
+function showWheel(i, tab) {
+  currentWheel = i;
+  document.querySelectorAll('.wheel-tab').forEach((t, idx) => {
+    t.classList.toggle('active', idx === i);
+    t.setAttribute('aria-selected', idx === i);
+  });
+  renderWheelPanel(i);
+}
+
+function renderWheelPanel(i) {
+  const w = WHEELS[i];
+  const panel = document.getElementById('wheel-panels');
+  panel.innerHTML = `
+    <div class="corr-card" style="border-color: ${w.color}60;">
+      <div class="flex items-start gap-4 mb-4">
+        <div style="width:48px;height:48px;border-radius:50%;background:${w.color}33;border:2px solid ${w.colorLight};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <span style="font-size:1.5rem;color:${w.colorLight};">⬤</span>
+        </div>
+        <div>
+          <div class="cinzel font-semibold text-lg" style="color:${w.colorLight};">${w.name}</div>
+          <div style="color:rgba(200,180,255,0.5);font-size:0.75rem;letter-spacing:0.2em;">${w.tibetan} · <em>${w.transliteration}</em></div>
+          <div class="text-xs mt-1" style="color:rgba(180,160,220,0.7);">${w.domain}</div>
+        </div>
+      </div>
+      <p class="text-sm leading-relaxed mb-5" style="color:rgba(200,190,210,0.85);">${w.description}</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${w.aspects.map(a => `
+          <div style="background:rgba(10,8,30,0.7);border:1px solid ${w.color}33;border-radius:8px;padding:10px;">
+            <div class="text-xs font-medium mb-1" style="color:${w.colorLight};">${a.label}</div>
+            <div class="text-xs leading-relaxed muted">${a.value}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+renderWheelPanel(0);
+
+// ── TIMELINE ──────────────────────────────────────────────────
+function renderTimeline() {
+  const track = document.getElementById('timeline-track');
+  track.innerHTML = TIMELINE.map((ev, i) => `
+    <div class="timeline-event ${i===0?'active':''}" onclick="selectEvent(${i})" role="button" aria-label="${ev.era}: ${ev.event}" tabindex="0" onkeydown="if(event.key==='Enter')selectEvent(${i})">
+      <div style="height:14px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;">
+        <div class="event-dot"></div>
+      </div>
+      <div class="event-year">${ev.era}</div>
+      <div class="event-card">
+        <div class="font-medium text-xs leading-snug" style="color:#c0b8e0;">${ev.event}</div>
+      </div>
+    </div>
+  `).join('');
+  selectEvent(0);
+}
+
+function selectEvent(i) {
+  document.querySelectorAll('.timeline-event').forEach((el, idx) => {
+    el.classList.toggle('active', idx === i);
+  });
+  const ev = TIMELINE[i];
+  const card = document.getElementById('timeline-detail-card');
+  document.getElementById('td-era').textContent = ev.era;
+  document.getElementById('td-event').textContent = ev.event;
+  document.getElementById('td-detail').textContent = ev.detail;
+  card.style.display = 'block';
+}
+
+renderTimeline();
+
+// ── CORRESPONDENCES ───────────────────────────────────────────
+function renderCorrespondences() {
+  const grid = document.getElementById('corr-grid');
+  grid.innerHTML = CORRESPONDENCES.map(c => `
+    <div class="corr-card" style="border-left:3px solid ${c.color};">
+      <div class="cinzel text-2xl font-bold mb-2" style="color:${c.color};">${c.number}</div>
+      <div class="text-xs mb-1" style="color:rgba(180,160,220,0.7);">🌐 Cosmos</div>
+      <div class="text-sm mb-2 leading-snug" style="color:#d0c8e8;">${c.cosmos}</div>
+      <div class="text-xs mb-1" style="color:rgba(200,120,120,0.8);">⊕ Body</div>
+      <div class="text-sm mb-3 leading-snug" style="color:#d0c8e8;">${c.body}</div>
+      <div class="text-xs leading-relaxed italic" style="color:rgba(212,168,67,0.8);">${c.meaning}</div>
+    </div>
+  `).join('');
+}
+
+renderCorrespondences();
+
+// ── BUDDHA FAMILIES ───────────────────────────────────────────
+function renderBuddhas() {
+  const grid = document.getElementById('buddhas-grid');
+  grid.innerHTML = BUDDHAS.map(b => `
+    <div class="corr-card" style="border-left:3px solid ${b.color}; display:flex; gap:16px; align-items:start;">
+      <div style="flex-shrink:0;width:52px;height:52px;border-radius:50%;background:${b.colorHex};border:2px solid ${b.color};display:flex;align-items:center;justify-content:center;">
+        <span style="font-size:0.65rem;font-family:'Cinzel',serif;color:${b.color};text-align:center;padding:2px;">${b.direction}</span>
+      </div>
+      <div style="flex:1;">
+        <div class="cinzel font-semibold" style="color:${b.color};">${b.name}</div>
+        <div class="text-xs mb-1" style="color:rgba(180,160,220,0.6);">${b.sanskrit} · ${b.tibetan}</div>
+        <div class="text-xs mb-1 muted"><strong style="color:rgba(200,190,210,0.8);">Wisdom:</strong> ${b.wisdom}</div>
+        <div class="text-xs mb-1 muted"><strong style="color:rgba(200,190,210,0.8);">Element:</strong> ${b.element}</div>
+        <div class="text-xs mb-1 muted"><strong style="color:rgba(200,190,210,0.8);">Mantra:</strong> <span class="cinzel" style="color:${b.color};font-size:0.75rem;">${b.mantra}</span></div>
+        <div class="text-xs italic" style="color:rgba(212,168,67,0.75);">${b.poison}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+renderBuddhas();
+</script>
+</body>
+</html>
